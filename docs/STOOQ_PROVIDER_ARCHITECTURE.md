@@ -1,67 +1,73 @@
-# Stooq Provider Architecture for MA Distance Lab
+# Stooq Market Data Fallback Architecture
 
 Status: draft scaffold.
 
 ## Objective
 
-Design a deterministic Stooq provider and symbol resolver that can later plug into `ma_distance_lab_streamlit_ready`.
+Define a reusable Stooq fallback provider and deterministic symbol resolver for Python and Streamlit dashboards.
 
-## Target runtime flow
+The runtime contract is:
 
-```text
-User query
-↓
-normalize query
-↓
-resolve against catalog and aliases
-↓
-if exactly one high-confidence match:
-    fetch provider symbol from Stooq
-else:
-    show match picker / clean error
-↓
-standardize OHLCV schema
-↓
-cache result
-↓
-dashboard computes features
-```
+- yfinance is the primary provider.
+- Stooq is the fallback provider for daily OHLCV and symbol resolution.
+- Symbol matching is deterministic and catalog-backed.
+- Provider output preserves enough metadata for downstream models to understand price basis.
 
-## Provider order proposal
-
-For Streamlit Cloud:
+## Target Runtime Flow
 
 ```text
-stooq,yahoo
+user symbol
+-> normalize query
+-> resolve against catalog and aliases
+-> local cache
+-> yfinance primary
+-> Stooq fallback
+-> graceful error
+-> standardize OHLCV schema
+-> cache result
+-> downstream model
 ```
 
-For local development:
+## Provider Order
+
+The default provider order is:
 
 ```text
-yahoo,stooq
+local cache -> yfinance primary -> Stooq fallback -> graceful error
 ```
 
-With environment override:
+The local cache should be checked before external provider calls. yfinance should be tried first for live dashboard use. Stooq should be used when yfinance fails, rate-limits, returns empty data, or cannot resolve a symbol cleanly. If both providers fail, return a clean error that includes attempted symbols and providers without guessing at runtime.
+
+## Generic Package Shape
+
+Suggested package modules for an integrating application:
 
 ```text
-MARKET_DATA_PROVIDER_ORDER=stooq,yahoo
+src/market_data/providers/yfinance_provider.py
+src/market_data/providers/stooq_provider.py
+src/market_data/symbols/catalog.py
+src/market_data/symbols/resolver.py
+src/market_data/cache.py
 ```
 
-## Key design constraints
+The exact package name can vary by downstream project, but the separation should remain:
+
+- provider clients fetch data
+- resolver code maps user symbols to provider symbols
+- cache code stores standardized OHLCV frames
+- downstream models consume provider-neutral data
+
+## Key Design Constraints
 
 - Never rely on live LLM guessing at runtime.
-- Use deterministic catalog/resolver.
-- Keep Yahoo/yfinance optional on Streamlit Cloud.
+- Use deterministic catalog and alias rules.
 - Stooq dynamic CSV fetch should be per-symbol, not bulk archive loading.
-- Bulk archives are only for research/catalog generation.
+- Bulk Stooq archives are only for research and catalog generation.
+- Preserve attempted provider symbols for debugging failed resolutions.
+- Do not silently treat Stooq close as yfinance adjusted close.
 
-## Integration modules later
+## Adjusted-Close Caveat
 
-Suggested future dashboard modules:
+yfinance commonly exposes adjusted-close data, while Stooq daily CSV output provides OHLCV fields with provider-specific price semantics. A Stooq `close` value should not be silently treated as yfinance adjusted close.
 
-```text
-src/ma_distance_lab/providers/stooq.py
-src/ma_distance_lab/providers/yahoo.py
-src/ma_distance_lab/symbols/catalog.py
-src/ma_distance_lab/symbols/resolver.py
-```
+Standardized output should preserve a `price_basis` field, or equivalent metadata, so downstream models know whether a series came from yfinance adjusted data, yfinance raw close, or Stooq close.

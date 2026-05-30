@@ -1,7 +1,7 @@
 [project]
-name = "stooq-symbol-lab"
+name = "stooq-market-data-fallback"
 version = "0.1.0"
-description = "Research scaffold for reverse-engineering Stooq symbol naming and building a symbol catalog."
+description = "Reusable Stooq fallback and symbol resolver infrastructure for Python and Streamlit dashboards."
 requires-python = ">=3.10"
 dependencies = []
 
