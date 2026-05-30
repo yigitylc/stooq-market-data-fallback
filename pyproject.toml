@@ -3,10 +3,22 @@ name = "stooq-market-data-fallback"
 version = "0.1.0"
 description = "Reusable Stooq fallback and symbol resolver infrastructure for Python and Streamlit dashboards."
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["pandas>=2.1"]
 
 [project.optional-dependencies]
+yfinance = ["yfinance>=0.2"]
 dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+stooq_market_data_fallback = ["data/*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src", "."]
