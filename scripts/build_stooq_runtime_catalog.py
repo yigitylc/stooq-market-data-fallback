@@ -1,29 +1,21 @@
-"""Build the lightweight runtime catalog for the reusable Stooq fallback bundle.
+"""Build the lightweight runtime catalog for the reusable Stooq package.
 
 This script is part of the Stooq market-data fallback / symbol resolver
-toolchain. It produces a small, deterministic catalog file consumed by any
-Python or Streamlit project that uses Stooq as a fallback data provider
-behind yfinance (or as a standalone resolver). It is not specific to any
-single dashboard.
+toolchain. It produces a small, deterministic catalog file consumed by Python
+or Streamlit projects that use Stooq as a fallback data provider behind
+yfinance. It is not specific to any dashboard.
 
-Merges three inputs:
-  - data/catalog/stooq_symbol_master.csv             (Phase-1 catalog, 39,070 rows)
-  - data/catalog/stooq_metadata_enriched_sample.csv  (Phase-3 verified names)
-  - data/catalog/stooq_money_market_aliases.csv      (Phase-3 money-market detail)
+Inputs:
+  - data/catalog/stooq_symbol_master.csv
+  - data/catalog/stooq_metadata_enriched_sample.csv
+  - data/catalog/stooq_money_market_aliases.csv
 
 Writes:
-  exports/stooq_market_data_fallback_bundle/data/catalog/stooq_runtime_catalog.csv
+  - exports/stooq_market_data_fallback_bundle/data/catalog/stooq_runtime_catalog.csv
+  - src/stooq_market_data_fallback/data/stooq_runtime_catalog.csv
 
-Transforms:
-  - Drops rows whose asset_class is in DROP_CLASSES (ephemeral / contract-code
-    rows that should not appear in the runtime resolver).
-  - Drops scan-time columns (folder_path, source_file, frequency,
-    file_extension, region) — they are not needed at runtime.
-  - For any row whose provider_symbol was enriched, promotes the verified_name
-    into the ``name`` column and bumps ``confidence`` to ``high``.
-  - For money_market rows, replaces alias_1/2/3 with the structured aliases
-    from stooq_money_market_aliases.csv (which already encode BUBOR/WIBOR/etc.
-    family, currency, and tenor).
+The exports path is generated and ignored. The src path is committed package
+metadata, so downstream imports work without raw Stooq archives.
 """
 from __future__ import annotations
 
@@ -33,9 +25,11 @@ from pathlib import Path
 MASTER = Path("data/catalog/stooq_symbol_master.csv")
 ENRICHED = Path("data/catalog/stooq_metadata_enriched_sample.csv")
 MM_ALIASES = Path("data/catalog/stooq_money_market_aliases.csv")
-OUT = Path(
+EXPORT_OUT = Path(
     "exports/stooq_market_data_fallback_bundle/data/catalog/stooq_runtime_catalog.csv"
 )
+PACKAGE_OUT = Path("src/stooq_market_data_fallback/data/stooq_runtime_catalog.csv")
+OUTPUTS = [EXPORT_OUT, PACKAGE_OUT]
 
 DROP_CLASSES = {"cbbc", "derivative_warrant", "option", "future"}
 
@@ -97,30 +91,39 @@ def project_row(
     return out_row
 
 
-def main() -> None:
+def build_runtime_rows() -> tuple[list[dict[str, str]], int]:
     enriched_names = load_enriched_names(ENRICHED)
     mm_aliases = load_money_market_aliases(MM_ALIASES)
-
-    kept = 0
+    rows: list[dict[str, str]] = []
     dropped = 0
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    with MASTER.open("r", encoding="utf-8", newline="") as fin, OUT.open(
-        "w", encoding="utf-8", newline=""
-    ) as fout:
-        reader = csv.DictReader(fin)
-        writer = csv.DictWriter(fout, fieldnames=RUNTIME_FIELDS)
-        writer.writeheader()
-        for row in reader:
+
+    with MASTER.open("r", encoding="utf-8", newline="") as fin:
+        for row in csv.DictReader(fin):
             if row["asset_class"] in DROP_CLASSES:
                 dropped += 1
                 continue
-            writer.writerow(project_row(row, enriched_names, mm_aliases))
-            kept += 1
+            rows.append(project_row(row, enriched_names, mm_aliases))
 
-    size = OUT.stat().st_size
-    print(f"kept rows:   {kept}")
+    return rows, dropped
+
+
+def write_runtime_catalog(path: Path, rows: list[dict[str, str]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as fout:
+        writer = csv.DictWriter(fout, fieldnames=RUNTIME_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def main() -> None:
+    rows, dropped = build_runtime_rows()
+    for out_path in OUTPUTS:
+        write_runtime_catalog(out_path, rows)
+
+    print(f"kept rows:   {len(rows)}")
     print(f"dropped rows: {dropped} (asset_class in {sorted(DROP_CLASSES)})")
-    print(f"output:      {OUT} ({size:,} bytes)")
+    for out_path in OUTPUTS:
+        print(f"output:      {out_path} ({out_path.stat().st_size:,} bytes)")
 
 
 if __name__ == "__main__":

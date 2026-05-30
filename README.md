@@ -33,6 +33,37 @@ user symbol
 -> downstream model
 ```
 
+## Runtime Usage
+
+Install the package with pandas support:
+
+```powershell
+pip install stooq-market-data-fallback
+```
+
+Install optional yfinance primary-provider support:
+
+```powershell
+pip install "stooq-market-data-fallback[yfinance]"
+```
+
+Use the public API:
+
+```python
+from stooq_market_data_fallback import get_price_history
+
+history = get_price_history("NVDA", start="2024-01-01")
+
+print(history.provider)
+print(history.provider_symbol)
+print(history.price_basis)
+print(history.data.tail())
+```
+
+The return value is a `PriceHistory` dataclass, not just a raw DataFrame. It preserves `provider`, `provider_symbol`, `input_symbol`, `price_basis`, `interval`, and `attempted_providers` so downstream dashboards can explain which provider was used.
+
+U.S. equities and ETFs are the first practical target. Europe, Hong Kong, Japan, FX, and JPY support depends on what exists in the Stooq catalog and should be validated symbol by symbol. See `docs/RUNTIME_USAGE.md`.
+
 ## Data Layout
 
 Place downloaded or extracted Stooq research archives under:
