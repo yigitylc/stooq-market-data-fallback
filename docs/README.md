@@ -1,0 +1,8 @@
+# Documentation Outputs
+
+Expected files:
+
+- `STOOQ_SYMBOL_TAXONOMY.md`
+- `STOOQ_PROVIDER_ARCHITECTURE.md`
+- `OPEN_QUESTIONS.md`
+- `SAMPLE_FILE_INSPECTION.md`

@@ -1,0 +1,36 @@
+# Raw Stooq archives and extracted files can be huge.
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/README.md
+
+# Generated manifests / scratch outputs.
+data/interim/*
+!data/interim/.gitkeep
+!data/interim/README.md
+
+# Optional large generated catalog exports.
+*.parquet
+*.duckdb
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+
+# Local editor workspace
+.vscode/
+
+# Tool-specific local workflow
+.claude/
+CLAUDE.md
+
+# Bundle outputs (regenerable via scripts/build_stooq_runtime_catalog.py).
+exports/
